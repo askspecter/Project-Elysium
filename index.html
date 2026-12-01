@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elysium Perps Agent — Terminal Paper-Trading</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f14; --card:#121a23; --line:#22303f; --text:#e8eef4; --muted:#93a5b5; --green:#2fbf71; --red:#e5484d; --accent:#7c5cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5; }
+  header { padding:20px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:980px; margin:0 auto; padding:20px; display:grid; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  h2 { margin:0 0 10px; font-size:18px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 14px; cursor:pointer; font-weight:600; }
+  button.secondary { background:#243447; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.danger { background:var(--red); }
+  .muted { color:var(--muted); font-size:14px; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; word-break:break-all; }
+  .prices { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+  .price-card { border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .price-card b { font-size:20px; }
+  .up { color:var(--green); } .down { color:var(--red); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+  label { display:block; margin:8px 0 4px; font-size:14px; color:var(--muted); }
+  input, select { width:100%; padding:9px; border-radius:8px; border:1px solid var(--line); background:#0b0f14; color:var(--text); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px){ .grid2{grid-template-columns:1fr;} }
+  #log { max-height:220px; overflow:auto; background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:13px; white-space:pre-wrap; }
+  .warning { border-color:#7a3b00; background:#2a1a08; }
+  .warning strong { color:#ffb224; }
+  a { color:#9db8ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Elysium Perps Agent</h1>
+  <p>Terminal paper-trading untuk perps di jaringan Elysium (Kinetiq L2 untuk Hyperliquid). Harga live dari Hyperliquid API. Default: Paper Mode.</p>
+</header>
+
+<main>
+  <section class="warning">
+    <h2>⚠️ Peringatan Risiko — Baca Dulu</h2>
+    <p><strong>Perps berleverage bisa membuatmu rugi seluruh modal.</strong> Harga bisa bergerak cepat, dan leverage memperbesar kerugian sama seperti keuntungan. Project ini <strong>bukan saran keuangan</strong>. Mode default adalah Paper Mode (uang simulasi, bukan uang asli). Jangan pernah membagikan private key atau seed phrase kepada siapa pun — agent ini tidak pernah memintanya.</p>
+  </section>
+
+  <section>
+    <h2>1. Jaringan Elysium &amp; Wallet</h2>
+    <p class="muted">Elysium = Kinetiq L2 untuk Hyperliquid (Arbitrum Orbit, settles ke HyperEVM chain 999). Chain ID mainnet: <span class="mono">99901 (0x1863d)</span> · Testnet: <span class="mono">99801</span> · RPC: <span class="mono">https://rpc.elysium.kinetiq.xyz</span> · Gas token: HYPE (18 desimal) · WHYPE: <span class="mono">0xba876237b0f021a6c6d852d6c26e107997cc5e81</span> · Explorer: <a href="https://elysium.kinetiq.xyz/explorer">elysium.kinetiq.xyz/explorer</a></p>
+    <div class="row">
+      <button id="addNetworkBtn">Tambah Jaringan Elysium ke MetaMask</button>
+      <button id="connectBtn" class="secondary">Connect Wallet</button>
+    </div>
+    <p id="walletStatus" class="muted">Wallet belum terhubung. Yang ditampilkan hanya alamat — jangan pernah memasukkan private key di sini.</p>
+    <p class="muted">Catatan: PerpMe di Elysium juga menyediakan perps BTC/ETH/HYPE/SOL dengan margin HYPE. Alamat kontrak lengkapnya tidak dicantumkan di sini karena sumber yang tersedia hanya menampilkan potongan <span class="mono">0xaa48…7ba8</span>.</p>
+  </section>
+
+  <section>
+    <h2>2. Harga Live (Hyperliquid)</h2>
+    <p class="muted">Sumber: <span class="mono">https://api.hyperliquid.xyz/info</span> — refresh tiap 5 detik. Perps Hyperliquid ada di HyperCore.</p>
+    <div class="prices" id="prices">
+      <div class="price-card"><div>BTC</div><b id="price-BTC">—</b><div class="muted" id="chg-BTC"></div></div>
+      <div class="price-card"><div>ETH</div><b id="price-ETH">—</b><div class="muted" id="chg-ETH"></div></div>
+      <div class="price-card"><div>HYPE</div><b id="price-HYPE">—</b><div class="muted" id="chg-HYPE"></div></div>
+      <div class="price-card"><div>SOL</div><b id="price-SOL">—</b><div class="muted" id="chg-SOL"></div></div>
+    </div>
+    <p id="priceStatus" class="muted">Memuat harga…</p>
+  </section>
+
+  <section>
+    <h2>3. Konfigurasi Agent</h2>
+    <div class="grid2">
+      <div>
+        <label for="market">Market</label>
+        <select id="market"><option>BTC</option><option>ETH</option><option>HYPE</option><option>SOL</option></select>
+        <label for="leverage">Leverage (maks 5x)</label>
+        <input id="leverage" type="number" min="1" max="5" step="1" value="3">
+        <label for="size">Ukuran posisi (USDC paper)</label>
+        <input id="size" type="number" min="10" step="10" value="1000">
+      </div>
+      <div>
+        <label for="sl">Stop-loss (%)</label>
+        <input id="sl" type="number" min="0.5" max="20" step="0.5" value="2">
+        <label for="tp">Take-profit (%)</label>
+        <input id="tp" type="number" min="0.5" max="20" step="0.5" value="4">
+        <label>Mode</label>
+        <div class="row">
+          <label style="display:inline"><input type="radio" name="mode" value="paper" checked style="width:auto"> Paper</label>
+          <label style="display:inline;color:var(--muted)"><input type="radio" name="mode" value="live" disabled style="width:auto"> Live (nonaktif)</label>
+        </div>
+        <p class="muted">Mode Live dinonaktifkan: live trading butuh setup terpisah dengan API wallet Hyperliquid. Private key tidak pernah diminta di halaman ini.</p>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="openLongBtn">Buka LONG Paper</button>
+      <button id="openShortBtn" class="secondary">Buka SHORT Paper</button>
+    </div>
+    <p class="muted">Saldo paper: <b id="paperBalance">$10.000,00 USDC (simulasi)</b></p>
+  </section>
+
+  <section>
+    <h2>4. Posisi Paper-Trading</h2>
+    <table>
+      <thead><tr><th>Market</th><th>Sisi</th><th>Entry</th><th>Harga Sekarang</th><th>Ukuran</th><th>Lev</th><th>PnL</th><th>Aksi</th></tr></thead>
+      <tbody id="positionsBody"><tr><td colspan="8" class="muted">Belum ada posisi. Buka posisi paper dari panel konfigurasi.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>5. Log Aktivitas Agent</h2>
+    <div id="log">Agent siap. Mode Paper aktif.</div>
+  </section>
+
+  <section>
+    <h2>Cara Menjalankan</h2>
+    <p class="muted">Web: buka file <span class="mono">index.html</span> langsung di browser, atau lewat GitHub Pages setelah di-push ke repo. Agent Node.js: <span class="mono">node agent/agent.mjs --market BTC --paper</span>. Lihat <span class="mono">README.md</span> untuk detail lengkap.</p>
+  </section>
+</main>
+
+<script>
+const MARKETS = ["BTC", "ETH", "HYPE", "SOL"];
+const API_URL = "https://api.hyperliquid.xyz/info";
+const ELYSIUM_CHAIN_ID_HEX = "0x1863d"; // 99901
+const ELYSIUM_RPC = "https://rpc.elysium.kinetiq.xyz";
+const ELYSIUM_EXPLORER = "https://elysium.kinetiq.xyz/explorer";
+
+let prices = {};
+let prevPrices = {};
+let positions = [];
+let paperBalance = 10000;
+
+function log(msg) {
+  const el = document.getElementById("log");
+  const time = new Date().toLocaleTimeString("id-ID");
+  el.textContent = `[${time}] ${msg}\n` + el.textContent;
+}
+function fmt(n) { return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+async function fetchPrices() {
+  const status = document.getElementById("priceStatus");
+  try {
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "allMids" }) });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const mids = await res.json();
+    prevPrices = prices;
+    prices = {};
+    for (const m of MARKETS) {
+      const p = Number(mids[m]);
+      if (Number.isFinite(p)) prices[m] = p;
+    }
+    if (Object.keys(prices).length === 0) throw new Error("Tidak ada harga di respons API");
+    for (const m of MARKETS) {
+      const el = document.getElementById("price-" + m);
+      const chg = document.getElementById("chg-" + m);
+      if (el && prices[m] !== undefined) {
+        el.textContent = fmt(prices[m]);
+        if (prevPrices[m] !== undefined) {
+          const d = ((prices[m] - prevPrices[m]) / prevPrices[m]) * 100;
+          chg.textContent = (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(3) + "% (5 detik)";
+          chg.className = d >= 0 ? "up" : "down";
+        }
+      }
+    }
+    status.textContent = "Terakhir diperbarui: " + new Date().toLocaleTimeString("id-ID") + " — sumber Hyperliquid API.";
+    renderPositions();
+    checkSLTP();
+  } catch (err) {
+    status.textContent = "Gagal memuat harga dari Hyperliquid API (" + err.message + "). Menampilkan harga terakhir / fallback — coba lagi dalam 5 detik.";
+    log("Gagal mengambil harga: " + err.message);
+  }
+}
+
+function renderPositions() {
+  const body = document.getElementById("positionsBody");
+  if (positions.length === 0) {
+    body.innerHTML = '<tr><td colspan="8" class="muted">Belum ada posisi. Buka posisi paper dari panel konfigurasi.</td></tr>';
+    return;
+  }
+  body.innerHTML = positions.map((pos, i) => {
+    const cur = prices[pos.market];
+    const pnl = cur === undefined ? 0 : (pos.side === "LONG" ? (cur - pos.entry) / pos.entry : (pos.entry - cur) / pos.entry) * pos.size;
+    return `<tr><td>${pos.market}</td><td>${pos.side}</td><td>${fmt(pos.entry)}</td><td>${cur === undefined ? "—" : fmt(cur)}</td><td>${fmt(pos.size)}</td><td>${pos.leverage}x</td><td class="${pnl >= 0 ? "up" : "down"}">${fmt(pnl)}</td><td><button class="danger" data-close="${i}">Tutup</button></td></tr>`;
+  }).join("");
+  body.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closePosition(Number(btn.dataset.close), "manual")));
+}
+
+function openPosition(side) {
+  const market = document.getElementById("market").value;
+  const leverage = Math.min(5, Math.max(1, Number(document.getElementById("leverage").value) || 3));
+  const size = Number(document.getElementById("size").value) || 1000;
+  const price = prices[market];
+  if (price === undefined) { log("Tidak bisa buka posisi: harga " + market + " belum tersedia."); alert("Harga belum tersedia, tunggu sebentar."); return; }
+  positions.push({ market, side, entry: price, size, leverage, sl: Number(document.getElementById("sl").value) || 2, tp: Number(document.getElementById("tp").value) || 4 });
+  log(`Buka ${side} paper ${market} @ ${fmt(price)} — ukuran ${fmt(size)}, leverage ${leverage}x.`);
+  renderPositions();
+}
+
+function closePosition(i, reason) {
+  const pos = positions[i];
+  if (!pos) return;
+  const cur = prices[pos.market];
+  const pnl = cur === undefined ? 0 : (pos.side === "LONG" ? (cur - pos.entry) / pos.entry : (pos.entry - cur) / pos.entry) * pos.size;
+  paperBalance += pnl;
+  document.getElementById("paperBalance").textContent = fmt(paperBalance) + " USDC (simulasi)";
+  log(`Tutup ${pos.side} paper ${pos.market} (${reason}) — PnL ${fmt(pnl)}, saldo paper ${fmt(paperBalance)}.`);
+  positions.splice(i, 1);
+  renderPositions();
+}
+
+function checkSLTP() {
+  // Salin indeks karena closePosition mengubah array.
+  for (let i = positions.length - 1; i >= 0; i--) {
+    const pos = positions[i];
+    const cur = prices[pos.market];
+    if (cur === undefined) continue;
+    const movePct = ((cur - pos.entry) / pos.entry) * (pos.side === "LONG" ? 1 : -1) * 100;
+    if (movePct <= -pos.sl) closePosition(i, "stop-loss");
+    else if (movePct >= pos.tp) closePosition(i, "take-profit");
+  }
+}
+
+document.getElementById("openLongBtn").addEventListener("click", () => openPosition("LONG"));
+document.getElementById("openShortBtn").addEventListener("click", () => openPosition("SHORT"));
+
+document.getElementById("addNetworkBtn").addEventListener("click", async () => {
+  if (!window.ethereum) { alert("MetaMask tidak ditemukan. Pasang MetaMask dulu, lalu coba lagi."); log("MetaMask tidak ditemukan saat menambah jaringan Elysium."); return; }
+  try {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: ELYSIUM_CHAIN_ID_HEX, chainName: "Elysium", nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: [ELYSIUM_RPC], blockExplorerUrls: [ELYSIUM_EXPLORER] }] });
+    log("Jaringan Elysium (chain 99901) ditambahkan ke MetaMask.");
+  } catch (err) { log("Gagal menambah jaringan Elysium: " + (err && err.message ? err.message : err)); }
+});
+
+document.getElementById("connectBtn").addEventListener("click", async () => {
+  if (!window.ethereum) { alert("MetaMask tidak ditemukan. Pasang MetaMask dulu, lalu coba lagi."); return; }
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    const addr = accounts && accounts[0] ? accounts[0] : "";
+    document.getElementById("walletStatus").textContent = addr ? "Terhubung: " + addr.slice(0, 6) + "…" + addr.slice(-4) + " — hanya alamat yang ditampilkan." : "Tidak ada akun yang dipilih.";
+    log("Wallet terhubung: " + addr);
+  } catch (err) { log("Connect wallet dibatalkan / gagal: " + (err && err.message ? err.message : err)); }
+});
+
+fetchPrices();
+setInterval(fetchPrices, 5000);
+</script>
+</body>
+</html>

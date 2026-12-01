@@ -1,0 +1,1 @@
+{"cooldownMs":60000,"defaultMarket":"BTC","emaFast":9,"emaSlow":21,"leverage":3,"markets":["BTC","ETH","HYPE","SOL"],"maxLeverage":5,"maxPositions":1,"maxVolatilityPct":2.0,"paperBalance":10000,"paperMode":true,"pollIntervalMs":10000,"riskPerTrade":0.01,"stopLossPct":2,"takeProfitPct":4,"volatilityWindow":20}

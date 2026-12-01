@@ -1,0 +1,5 @@
+node_modules/
+.env
+*.log
+paper-trades.jsonl
+.DS_Store

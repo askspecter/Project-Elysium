@@ -1,0 +1,1 @@
+{"description":"Elysium Perps Agent — paper-trading agent untuk perps di jaringan Elysium (Kinetiq L2 untuk Hyperliquid). Default paper mode, tanpa private key.","engines":{"node":">=18"},"name":"elysium-perps-agent","private":true,"scripts":{"agent:paper":"node agent/agent.mjs --paper","start":"node agent/agent.mjs"},"type":"module","version":"0.1.0"}
